@@ -214,6 +214,19 @@ The full tariffs exceeded realised losses by 10.4\% to 12.0\%. Even a well-calib
 \subsection*{Data and computation}
 This secondary analysis uses existing insurance records. The project script \texttt{get\_data.sh} retrieves both tables from the \href{https://github.com/dutangc/CASdatasets/tree/227fb56b8734bdb7c0327a41180e01d2ddaeaf26}{pinned data release}. Running \texttt{run\_pipeline.sh} with its default seeds fits the models and evaluates the tariffs. The report's \texttt{figures.py} reads the saved boundaries and individual run records and checks the test deviances against the model summaries.
 
-\subsection*{Project information}
-The accompanying presentation credits Ho, Hsu, Chang and Tsai jointly. Individual contributor roles, funding and competing interests were not specified in the project materials.
+\subsection*{Individual contributions}
+\noindent
+\begin{tabular}{@{}p{0.18\linewidth}p{\dimexpr0.82\linewidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Member} & \textbf{Contribution} \\
+\midrule
+Ho   & Revised the presentation slides and wrote the report. \\[1em]
+\midrule
+Hsu  & Set the overall direction of the project and wrote code. \\[1em]
+\midrule
+Chang & Prepared the presentation slides. \\[1em]
+\midrule
+Tsai & Wrote code and prepared the presentation slides. \\[1em]
+\bottomrule
+\end{tabular}
 \end{document}
