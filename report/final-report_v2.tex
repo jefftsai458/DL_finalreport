@@ -17,7 +17,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-We examine whether grouping numerical risk factors into tariff classes improves prediction when a neural network can already model non-linear effects. Using 677,991 French motor insurance policies, we compare numerical inputs with classes derived from generalised additive models. Binning reduced mean Poisson deviance on the test set by 1.32\% for a generalised linear model, 0.42\% for a feedforward network and 0.30\% for a network that corrects the generalised linear model. For claim severity, the mean capped claim amount in the training set yielded lower test deviance than any model with covariates. None of the three paired comparisons provided clear evidence that binning improved the ranking of policies by predicted loss.
+Does grouping numerical risk factors into tariff classes help neural networks predict motor claims? On a single split of 677,991 French policies, binning reduced test Poisson deviance by 1.32\% for a generalised linear model, 0.42\% for a feedforward network and 0.30\% for a combined actuarial network. The corresponding neural gains on validation were only 0.18\% and 0.03\%. For severity, binning helped the feedforward network, but the training mean of capped claim amounts outperformed all models with covariates on the test set. We found no clear improvement in premium ranking from binning.
 \end{abstract}
 
 \section{Research motivation}
@@ -25,29 +25,31 @@ In our binned frequency models, a driver aged 34 falls into a different tariff c
 
 With a single linear term for age and a log link, each additional year of age multiplies the predicted claim rate by the same factor, all else being equal. Separate coefficients for age groups allow the rate to fall and then rise. A neural network can already represent such a change of direction. Grouping ages may still help by supplying a boundary that the network would otherwise have to estimate from sparse claims. The cost is that the model can no longer distinguish drivers within a class by age.
 
-Our ultimate target is the expected total cost of claims over a policy period. Write $X$ for the rating factors, $e$ for exposure in years, $N$ for the number of claims and $Z_j$ for the amount of claim $j$. If the conditional mean amount of each claim is $s(X)$ for every positive count and exposure, then iterated expectation gives
+Let $X$ denote the rating factors, $e$ the exposure in years, $N$ the claim count and $Z_j$ the amount of claim $j$. We assume that, given $X$, knowing the count and exposure does not change the mean amount per claim, $s(X)$. For $1\le j\le n$, this means $\mathrm{E}[Z_j\mid X,e,N=n]=s(X)$. Taking expectations gives
 \begin{equation}\label{eq:price}
  \mathrm{E}\!\left[\sum_{j=1}^{N} Z_j\mid X,e\right]
  =\mathrm{E}[N\mid X,e]s(X)=e\lambda(X)s(X),
 \end{equation}
-where the last equality assumes that the annual claim rate $\lambda(X)$ is constant over the insured period. This factorisation motivates separate models for frequency and severity. Every policy contributes to the frequency model, whereas only policies with recorded claims inform the severity model.
+where the last equality assumes a constant annual rate $\lambda(X)$ over the insured period. Every policy informs the frequency model, whereas only policies with claims inform the severity model.
 
-We ask whether the benefit of grouping varies by model architecture and outcome. We then assess whether combining the two predictions improves the ranking of policies by total loss. More accurate counts may still yield a poorer ranking if a few costly claims occur on policies assigned low premiums.
+We ask whether binning improves each component and whether the gains carry over to the ranking of policies by total loss. A few large claims on low-premium policies could change the ranking even if counts were predicted more accurately.
 
 \section{Literature review}
 \subsection{From smooth effects to tariff classes}
-\citet{bins} use generalised additive models (GAMs) to estimate how claims experience varies with a continuous rating factor after adjusting for other factors. They approximate the fitted effects with regression trees to construct tariff classes. Quantile boundaries tend to produce groups of similar size even where the fitted rate barely changes. A tree can instead place several boundaries within a short interval where the fitted effect changes rapidly.
+\citet{bins} use generalised additive models (GAMs) to estimate the effect of each continuous rating factor after adjustment for other factors. They fit regression trees to these effects to form tariff classes. Whereas quantile bins aim for similar group sizes, a tree can place several boundaries where the fitted risk changes rapidly.
 
-The GAM provides a benchmark for the binned generalised linear model (GLM). Comparing these models shows how predictive performance changes when freely estimated class coefficients replace smooth effects. Comparing the binned GLM with a GLM that uses one slope per factor also captures the benefit of allowing for curvature.
+This distinction motivates two comparisons. Replacing the smooths with class coefficients in a generalised linear model (GLM) measures the cost or benefit of discretising a flexible fit. Comparing the same binned GLM with a GLM that has one slope per factor also captures the benefit of allowing for curvature.
 
 \subsection{Neural corrections and the final tariff}
-\citet{cann} embed a classical actuarial predictor in a neural network. In a combined actuarial neural network (CANN), a fixed predictor supplies a starting tariff and the network estimates a correction. If the starting tariff already predicts claims accurately, the correction may be small. A feedforward neural network (FFNN) trained directly on the inputs has to estimate the entire covariate effect. We therefore expect the benefit of precomputed classes to depend on the starting model.
+In a French motor insurance case study, \citet{noll} compare a GLM with trees, boosting and neural networks for claim frequency. \citet{actuarial} discuss how both classical and neural models can estimate insurance risks. We hold the model family fixed and ask how much it gains from boundaries estimated using past claims.
 
-\citet{benchmark} compare a GLM fitted to binned inputs with boosted trees, feedforward networks and combined networks. They assess both the frequency and severity models and the resulting technical tariff. We make the same distinction and compare raw and binned inputs within each architecture using the same policies. In the CANN, binning changes both the underlying GLM and the inputs to the neural correction. The comparison therefore measures their joint effect.
+A feedforward neural network (FFNN) estimates the entire covariate effect. A combined actuarial neural network (CANN) instead learns a correction to a fixed actuarial predictor \citep{cann}. A good starting tariff may leave little scope for improvement. We therefore compare the two networks separately.
+
+\citet{benchmark} assess frequency and severity models as well as the resulting technical tariffs. We follow that distinction, comparing raw and binned inputs on the same policies. In the CANN, binning changes both the underlying GLM and the inputs to the neural correction, so the comparison measures their joint effect.
 
 \section{Data and methods}
 \subsection{Policy split and response definitions}
-We use the French motor third-party liability tables \texttt{freMTPL2freq} and \texttt{freMTPL2sev} from \texttt{CASdatasets} version 1.2-1 \citep{data}. We cap the reported count at four and exposure at one year. Two stratified random splits with seed 2026 allocate policies in proportions of 70\%, 15\% and 15\%, preserving the proportion with positive counts (3.68\%). Each claim inherits its policy's allocation (\cref{tab:split}).
+We use \texttt{freMTPL2freq} and \texttt{freMTPL2sev} from \texttt{CASdatasets} version 1.2-1 \citep{data}. We cap counts at four and exposure at one year. We allocate 70\% of policies to training, then split the remaining 30\% equally between validation and testing. Both draws use seed 2026 and stratify by whether the policy has a claim (3.68\% positive). Each claim follows its policy (\cref{tab:split}).
 
 \begin{table}[ht]
 \centering\small
@@ -66,7 +68,7 @@ Test &101,699&3,968&3,742&3,981\\
 For policy $i$, let $n_i$ denote the capped count and $m_i$ the number of records in the severity file. As the totals differ, we retain the count specific to each task. We cap individual claim amounts at $c$, the 99.5th percentile of training claim amounts (EUR\,29,444.08). This affects 93 training claims. For $m_i>0$, we model the mean capped amount $y_i=m_i^{-1}\sum_{j=1}^{m_i}\min(Z_{ij},c)$ with weight $m_i$. A policy with three claims thus carries three times the weight of one with a single claim.
 
 \subsection{Learning the boundaries}
-The five numerical factors are vehicle power, vehicle age, driver age, the bonus--malus score and the logarithm of population density. Vehicle brand, fuel type, area and region enter as categorical factors throughout. We fit separate Poisson and Gamma GAMs with log links to the training samples. The frequency model includes $\log e_i$ as an offset. We estimate smoothing parameters by fast restricted maximum likelihood in \texttt{mgcv}, using basis dimension nine for power and ten for each remaining smooth.
+The five numerical factors are vehicle power, vehicle age, driver age, the bonus--malus score and the logarithm of population density. Vehicle brand, fuel type, area and region enter as categorical factors throughout. We fit a Poisson GAM for frequency and a Gamma GAM for severity, both with log links. The frequency model includes $\log e_i$ as an offset. We estimate smoothing parameters by fast restricted maximum likelihood in \texttt{mgcv}, using basis dimension nine for power and ten for each remaining smooth.
 
 For each factor, let $x_1<\cdots<x_J$ denote its distinct training values, $f_j$ the fitted smooth at $x_j$ and $w_j$ the number of training policies at that value. When constructing severity classes, we count each policy with claims once, although the Gamma fit weights it by claim count. For indices $a$ to $b$, define
 \[
@@ -77,72 +79,74 @@ For a partition of the first $b$ values into $k$ contiguous groups ($2\le k\le b
 \begin{equation}\label{eq:dp}
  D(k,b)=\min_{k-1\le h<b}\{D(k-1,h)+C(h+1,b)\},\quad D(1,b)=C(1,b).
 \end{equation}
-For a given last boundary $h$, the first $k-1$ groups must themselves minimise the cost up to $h$. Otherwise, replacing them with a cheaper partition would reduce the total cost. This yields \cref{eq:dp}. We optimise over partitions with at most eight groups, the maximum number of leaves in a binary tree of depth three.
+For any last boundary $h$, the cost of the final group is fixed. It therefore suffices to find the cheapest partition of the first $h$ values into $k-1$ groups. This gives an exact dynamic programme for up to eight groups, the leaf limit of a depth-three binary tree.
 
-With $W=\sum_j w_j$, we choose $k$ to minimise $W\log\{D(k,J)/W\}+4(k+1)\log W$ over $1\le k\le 8$. The criterion balances approximation error against a penalty for additional groups. It selects eight groups for all ten smooths. Whether fewer groups would predict new claims equally well remains open.
+With $W=\sum_jw_j$, we minimise $W\log\{D(k,J)/W\}+4(k+1)\log W$. An extra group is preferred if it reduces mean squared error by more than a fraction $1-W^{-4/W}$. This threshold is 0.011\% for frequency and 0.224\% for severity. The weights count policies, although the fitted values share a single estimated curve. All ten smooths reach the eight-group cap, which gives no assurance that eight minimises predictive loss.
 
+\newpage
 \begin{figure}[ht]
 \centering\includegraphics[width=.94\linewidth]{age.pdf}
 \caption{Driver age classes learnt separately for each outcome. Heights are policy-weighted means of the fitted GAM term on the log scale. Vertical rules mark class boundaries. The subsequent models estimate their own effects for these classes.}\label{fig:age}
 \end{figure}
 
-For example, the frequency partition assigns ages 25 to 34 to one group and ages 35 to 38 to the next (\cref{fig:age}). The severity partition separates drivers aged 86 and over, a group represented by just 54 training policies with claims. Such a boundary may approximate a fitted curve accurately even when the corresponding class mean is imprecise.
+The frequency model separates drivers aged 25--34 from those aged 35--38 (\cref{fig:age}). Some severity classes are sparse. Just three training policies with claims fall in the highest vehicle-age class (recorded ages 69--99), and 75 in the highest bonus--malus class. Such small groups can yield imprecise estimates.
 
 \subsection{Model fitting}
-The raw GLM uses one slope per numerical factor. The binned GLM replaces each slope with class contrasts. Both retain the corresponding GAM's link, exposure offset for frequency and claim weights for severity. The benchmarks use the training claim rate multiplied by each policy's exposure for frequency and the training mean capped amount per claim for severity.
+The raw GLM uses one slope per numerical factor and the binned GLM uses class contrasts. Both retain the GAM's links, frequency offset and severity weights. Our benchmarks use the training claim rate times exposure and the training mean capped amount per claim.
 
 For the neural models, we standardise numerical inputs using training means and standard deviations or replace them with binary class indicators. With the categorical indicators included, the input dimension increases from 46 to 81. Each network $g_\theta$ has hidden layers of 64 and 32 rectified linear units and a scalar linear output. With $o_i=\log e_i$ for frequency and zero for severity, the predicted means are
 \[
  \hat\mu_i^{\rm FFNN}=\exp\{o_i+g_\theta(X_i)\},\qquad
  \hat\mu_i^{\rm CANN}=\hat\mu_i^{\rm GLM}\exp\{g_\theta(X_i)\}.
 \]
-The FFNN output bias starts at the log of the corresponding constant benchmark. Zero initial output weights and bias make the CANN reproduce the matching GLM exactly at epoch zero. Its frequency prediction already includes exposure.
+The FFNN output bias starts at the log training rate or log mean severity. Zero output weights and bias make the CANN reproduce its GLM at epoch zero. The GLM already includes exposure, so the CANN needs no separate offset.
 
 For $\eta_i=\log\hat\mu_i$, the losses per policy, up to constants and scale, are
 \[
  \ell_{F,i}=\exp(\eta_i)-n_i\eta_i,\qquad
  \ell_{S,i}=m_i\{y_i\exp(-\eta_i)+\eta_i\}.
 \]
-We minimise the batch mean with Adam at a learning rate of $10^{-3}$, using shuffled batches of up to 10,000 policies. Training stops after 15 epochs without improvement in validation deviance or after 200 epochs. We restore the best validation parameters, including the initial fit as a candidate. Each neural specification uses seeds 1 to 10.
+We use Adam with learning rate $10^{-3}$, shuffled batches of up to 10,000 policies and seeds 1--10. Training stops after 15 epochs without validation improvement or at epoch 200. We restore the fit with the lowest validation deviance, including epoch zero. Only the networks use validation for model selection, which can make their validation losses optimistic.
 
 \subsection{Evaluation}
-We average the following deviance contributions over all test policies for frequency and over test policies with claims for severity. We take $0\log 0=0$.
+We average the following losses over all policies for frequency and over policies with claims for severity, taking $0\log 0=0$.
 \begin{align*}
  d_{F,i}&=2\{n_i\log(n_i/\hat\mu_i)-n_i+\hat\mu_i\},\\
  d_{S,i}&=2m_i\{y_i/\hat\mu_i-1-\log(y_i/\hat\mu_i)\}.
 \end{align*}
-The actual-to-expected ratio (A/E) is the observed total divided by the predicted total. For severity, we weight each policy mean by claim count. A ratio near one indicates aggregate balance but can conceal errors within groups.
+The actual-to-expected ratio (A/E) divides observed by predicted totals, weighting policy means by claim count for severity. A/E measures aggregate balance.
 
-We adapt the loss differential approach of \citet{dm} to independent policies. For each policy, we first average neural losses over seeds. We then compute the difference $\delta_i$ between two models' losses (binned minus raw for input comparisons). For $q$ policies, we compare $\sqrt q\,\bar\delta/s_\delta$ with a standard normal distribution, where $s_\delta$ is the sample standard deviation of the differences. The two-sided $p$-values are conditional on the fitted models and unadjusted for multiple comparisons.
+Following \citet{dm}, we compare paired losses. After averaging neural losses over seeds, let $\delta_i$ be the difference for policy $i$ (binned minus raw for input comparisons). For $q$ independent policies, we compare $\sqrt q\,\bar\delta/s_\delta$ with a standard normal distribution, where $s_\delta$ is the sample standard deviation. The two-sided $p$-values condition on the fits and omit multiplicity adjustments. Skewed loss differences may weaken the normal approximation for the 3,742 severity observations.
 
 \section{Experimental results and discussion}
 \subsection{Claim frequency}
-Binning reduced test deviance most for the GLM (\cref{tab:dev}). Its improvement of 0.00318 accounts for roughly three quarters of the gap between the raw GLM and the binned CANN. The GAM achieved nearly the same deviance as the binned GLM ($p=0.106$ for their paired comparison). Much of the gain over a linear predictor can therefore be obtained by allowing each factor to have a non-linear main effect.
+Binning reduced GLM test deviance by 1.32\% ($p<0.001$), accounting for 76\% of the gap between the raw GLM and the binned CANN (\cref{tab:dev}). The binned GLM and GAM differed by only 0.00024 ($p=0.106$), suggesting that flexible main effects explain much of the gain.
 
 \begin{table}[ht]
 \centering\small
-\begin{tabular}{llrrrr}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrrr}
 \toprule
-&&\multicolumn{2}{c}{Frequency}&\multicolumn{2}{c}{Severity}\\
-\cmidrule(lr){3-4}\cmidrule(lr){5-6}
-Model & Inputs & Deviance & A/E & Deviance & A/E\\
+&&\multicolumn{3}{c}{Frequency}&\multicolumn{3}{c}{Severity}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Model & Inputs & Valid. & Test & A/E & Valid. & Test & A/E\\
 \midrule
-Baseline & No risk factors &0.25213&1.0029&\textbf{1.21417}&1.0006\\
-GAM & Smooth &0.23825&1.0022&1.23415&0.9994\\
-GLM & Raw &0.24119&1.0030&1.23620&0.9966\\
-& Binned &0.23801&1.0015&1.24448&0.9977\\
-FFNN & Raw &0.23845&1.0111&1.25905&1.0005\\
-& Binned &0.23745&1.0122&1.24473&0.9978\\
-CANN & Raw &0.23773&1.0174&1.23632&0.9940\\
-& Binned &\textbf{0.23702}&1.0112&1.24436&0.9963\\
+Baseline & No factors &0.25115&0.25213&1.0029&1.20588&\textbf{1.21417}&1.0006\\
+GAM & Smooth &0.23963&0.23825&1.0022&1.18710&1.23415&0.9994\\
+GLM & Raw &0.24185&0.24119&1.0030&1.19196&1.23620&0.9966\\
+& Binned &0.23982&0.23801&1.0015&1.18858&1.24448&0.9977\\
+FFNN & Raw &0.23958&0.23845&1.0111&1.21074&1.25905&1.0005\\
+& Binned &0.23915&0.23745&1.0122&1.20629&1.24473&0.9978\\
+CANN & Raw &0.23898&0.23773&1.0174&1.19099&1.23632&0.9940\\
+& Binned &0.23892&\textbf{0.23702}&1.0112&1.18823&1.24436&0.9963\\
 \bottomrule
 \end{tabular}
-\caption{Test performance. Bold denotes the lowest mean deviance for each outcome. Neural entries average ten separately evaluated fits. A/E above one indicates underprediction.}\label{tab:dev}
+\caption{Mean validation and test deviance, with test A/E. Bold marks the lowest test deviance. Neural entries average ten fits. The baseline uses no rating factors but retains exposure for frequency.}\label{tab:dev}
 \end{table}
 
-Binning reduced mean test deviance by 0.42\% for the FFNN and 0.30\% for the CANN. Both networks improved across all ten seeds (\cref{fig:seeds}), although the smallest FFNN reduction was only 0.02\%. The paired tests gave $p<0.001$ for the GLM, $p=0.0013$ for the FFNN and $p=0.0259$ for the CANN. The last result warrants caution given the number of comparisons.
+Both networks improved at all ten seeds on the same test policies (\cref{fig:seeds}). For the FFNN, the reduction in deviance was 0.00043 on validation and 0.00100 on test (0.42\%, $p=0.0013$). For the CANN it was 0.00006 and 0.00070 (0.30\% on test, $p=0.0259$). Given the small validation gain and the number of tests, we treat the CANN result as tentative.
 
-The binned CANN had the lowest deviance but underpredicted counts by about 1.1\%. The binned GLM came closer to the portfolio total (A/E 1.0015).
+The binned CANN had the lowest frequency deviance, but its A/E was 1.0112 compared with 1.0015 for the binned GLM. Across 40 neural fits, A/E ranged from 0.980 to 1.044, with standard deviations of 0.017--0.021 across seeds within each specification. The Poisson GLM intercept balances fitted and observed training totals. Early stopping need not preserve this property. Refitting the output bias can restore training balance \citep{bias}, though balance on new policies depends on the sample (Appendix~A).
 
 \begin{figure}[ht]
 \centering\includegraphics[width=.98\linewidth]{seeds.pdf}
@@ -150,16 +154,17 @@ The binned CANN had the lowest deviance but underpredicted counts by about 1.1\%
 \end{figure}
 
 \subsection{Claim severity}
-The mean capped amount in the training set (EUR\,1,657.31 per claim) yielded lower test deviance than the best model with covariates, the GAM (1.21417 versus 1.23415, $p=0.0196$). The raw FFNN had the highest deviance despite an A/E of 1.0005. Errors of opposite signs can cancel in the total.
+The GAM achieved lower validation deviance than the training mean of EUR\,1,657.31 per claim (1.18710 versus 1.20588). On the test set, the training mean yielded lower deviance than every fitted model, including the GAM (1.21417 versus 1.23415, $p=0.0196$).
 
-Binning reduced FFNN deviance by 1.14\% ($p=0.0335$), with nine improvements in ten runs. Across seeds, the standard deviation of its test deviance rose from 0.00815 to 0.01387. For the GLM and CANN, binning increased deviance by 0.67\% and 0.65\% ($p=0.102$ and $0.113$). Every CANN seed favoured raw inputs. This agreement concerns optimisation on a fixed sample. The policy-level comparison still leaves appreciable uncertainty about the direction of the difference.
+Binning reduced mean FFNN test deviance by 1.14\% ($p=0.0335$), with improvements in nine of ten runs. Its standard deviation rose from 0.00815 to 0.01387. For both the GLM and CANN, binning helped on validation but increased test deviance by 0.67\% and 0.65\%, respectively ($p=0.102$ and $0.113$). All ten CANN seeds favoured raw inputs on test, but they share the same policies.
 
-For the CANN, binning reduced mean validation deviance from 1.19099 to 1.18823. On the test set, it increased mean deviance from 1.23632 to 1.24436. The binned CANN's test deviance was only 0.00012 below that of its underlying GLM ($p=0.557$). A single split cannot distinguish sampling variation from model misspecification.
+The binned CANN reduced test deviance by just 0.00012 relative to its GLM ($p=0.557$). Validation selected epochs 0--2 in five binned and four raw CANN runs out of ten each. Estimating sparse classes alongside region and brand effects from 17,461 policies may encourage overfitting. With four rather than eight classes, GLM test deviance fell to 1.23699 for severity but rose to 0.23930 for frequency (\cref{tab:sensitivity}).
 
+\newpage
 \subsection{Do the gains carry over to premiums?}
 For each test policy, we multiply the predicted count by the predicted mean capped claim amount and apply a loading factor of 1.38476, the ratio of uncapped to capped training losses. The common factor leaves the ranking unchanged.
 
-We order policies by increasing premium and plot the cumulative share of uncapped losses against the cumulative share of policies. The Gini index equals one minus twice the area under this curve. We pair neural fits by seed and average their indices. We use the same 500 bootstrap samples of test policies for all tariffs and report the 2.5th and 97.5th percentiles of the paired differences.
+We sort policies by increasing premium. The Gini index is one minus twice the area under the curve of cumulative uncapped loss share against cumulative policy share. We pair neural fits by seed and average their indices. We resample policies jointly across tariffs 500 times and take the 2.5th and 97.5th percentiles of paired differences.
 
 \begin{table}[ht]
 \centering\small
@@ -175,21 +180,26 @@ CANN &0.2794&0.2718& $-0.0076$ & $[-0.0357,\phantom{-}0.0135]$\\
 \caption{Changes in premium ranking. We subtract the raw Gini from the binned Gini before rounding. Bootstrap intervals are conditional on the fitted tariffs.}\label{tab:gini}
 \end{table}
 
-All three intervals include zero (\cref{tab:gini}). The ten largest policy losses account for 17.38\% of the EUR\,8.12 million in test losses, so their ranks carry considerable weight. Holding severity constant yielded slightly higher Gini estimates for all seven tariffs (\cref{tab:balance}). Predicted counts include exposure, so this comparison cannot isolate the contribution of the annual claim rate.
+All three intervals include zero (\cref{tab:gini}). The ten largest policy losses account for 17.38\% of the EUR\,8.12 million total. With 500 draws, only about 13 observations lie in each bootstrap tail. Appendix~B checks the GLM interval with 2,000 draws.
+
+Holding severity constant gave a higher Gini for every tariff (\cref{tab:balance}). For instance, the binned CANN scored 0.2774 using predicted counts alone and 0.2718 with fitted severity. These are descriptive comparisons. Counts include exposure, so these rankings also reflect time insured.
 
 \subsection{Limitations and conclusion}
-Binning reduced frequency deviance most for the GLM. For the neural networks, binning added 35 inputs and hence 2,240 first-layer weights. To separate the effect of grouping from that of model capacity, a follow-up study could match parameter counts and vary the number of classes, estimating new boundaries on each training split.
+On this split, binning improved frequency predictions for both networks and severity predictions only for the FFNN. Neither network showed a clear gain in premium ranking. Predicted counts alone yielded higher Gini estimates for all seven tariffs.
 
-On this test set, the binned CANN had the lowest frequency deviance and the training mean had the lowest severity deviance. We found no clear evidence that binning improved the ranking of policies by predicted loss.
+The neural comparisons also change model capacity. Binning adds 35 inputs and 2,240 first-layer weights. Repeating the study across policy splits with matched parameter counts and freshly estimated boundaries would help separate the effects of model size and grouping.
 
 \clearpage
 \bibliographystyle{plainnat}
 \bibliography{refs}
 \section*{Statement on the Use of AI Tools}
-OpenAI Codex assisted with drafting report. The numerical findings come from the project's existing model runs.
+OpenAI Codex assisted with drafting and editing the report, checking references and results, preparing figures and running the supplementary analyses.
 
 \clearpage
 \appendix
+\setcounter{table}{0}
+\renewcommand{\thetable}{A\arabic{table}}
+\renewcommand{\theHtable}{appendix.\arabic{table}}
 \section{Supplementary results and reproducibility}
 \begin{table}[ht]
 \centering\small
@@ -209,10 +219,48 @@ CANN, binned &0.2718&0.2774&1.1100\\
 \caption{Premium ranking and balance on 101,699 test policies. The count-only ordering holds severity constant. The final column uses the full tariff and reverses the direction of A/E in \cref{tab:dev}.}\label{tab:balance}
 \end{table}
 
-Total predicted premiums exceeded realised losses by 10.4\% to 12.0\%. Even a well-calibrated model of capped severity can overpredict uncapped losses if the loading estimated from the training sample is too high for the test sample. Analysing losses above the cap separately could help explain the discrepancy.
+Total premiums exceeded realised losses by 10.4\% to 12.0\%. The largest individual claim was EUR\,4.08 million in training and EUR\,255,013 in testing. The uncapped-to-capped loss ratio was 1.38476 in training but only 1.23051 on test. Using the training loading therefore raised premiums by 12.5\% relative to the test loading, holding capped predictions fixed. This difference affects premium levels, whereas both severity evaluations cap individual amounts at EUR\,29,444.08.
+
+
+\subsection*{Recalibrating the frequency intercept}
+For the Poisson model, the derivative of the training loss sum with respect to the intercept is $\sum_i(\hat\mu_i-n_i)$. A fitted GLM with an unpenalised intercept sets this sum to zero. For a network selected by early stopping, one can freeze its other parameters and add
+\[
+ \Delta b=\log\!\left(\frac{\sum_{i\in\mathrm{train}} n_i}
+ {\sum_{i\in\mathrm{train}}\hat\mu_i}\right)
+\]
+to the output bias. This multiplies every fitted count by the same factor and leaves the ordering unchanged. We report the original predictions throughout.
 
 \subsection*{Data and computation}
-This secondary analysis uses existing insurance records. The project script \texttt{get\_data.sh} retrieves both tables from the \href{https://github.com/dutangc/CASdatasets/tree/227fb56b8734bdb7c0327a41180e01d2ddaeaf26}{pinned data release}. Running \texttt{run\_pipeline.sh} with the default seeds fits the models and evaluates the tariffs. The project stores the class boundaries in \texttt{bins.json}, individual training runs in \texttt{runs.jsonl} and model summaries in \texttt{summary.json}.
+The script \texttt{get\_data.sh} retrieves the \href{https://github.com/dutangc/CASdatasets/tree/227fb56b8734bdb7c0327a41180e01d2ddaeaf26}{pinned data release}. We use the default seeds in \texttt{run\_pipeline.sh}. The supplementary analysis uses \texttt{sensitivity.py} with the outputs of steps 1--3 and the archived neural runs. With R 4.6.2 and \texttt{mgcv} 1.9-4, the eight-class refit reproduced the original boundaries and test deviances at the reported precision.
+
+\clearpage
+\setcounter{table}{0}
+\renewcommand{\thetable}{B\arabic{table}}
+\renewcommand{\theHtable}{supplement.\arabic{table}}
+\section{Sensitivity to the number of classes}\label{sec:cap}
+We refitted both GLMs after changing the upper limit on the number of classes per numerical factor from eight to four or six. For each cap we applied the same dynamic programme to the training GAM effects and estimated new coefficients. All ten partitions reached each cap. We retained the original split and the eight-class specification for the main comparisons. These additional fits are exploratory because we had already seen the test results.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+&\multicolumn{2}{c}{Frequency}&\multicolumn{2}{c}{Severity}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+GLM inputs & Validation & Test & Validation & Test\\
+\midrule
+Raw &0.24185&0.24119&1.19196&1.23620\\
+Four classes &0.24062&0.23930&1.19163&1.23699\\
+Six classes &0.24001&0.23840&1.18965&1.23909\\
+Eight classes &0.23982&0.23801&1.18858&1.24448\\
+\bottomrule
+\end{tabular}
+\caption{Mean deviance after re-estimating the boundaries for each class limit. Lower values indicate better predictions.}\label{tab:sensitivity}
+\end{table}
+
+For frequency, finer partitions reduced deviance on both samples. The reduction in test deviance was larger from four to six groups (0.00091) than from six to eight (0.00039). For severity, finer partitions reduced validation deviance but increased test deviance. Four groups almost closed the gap with the raw GLM on test, yet even this model scored worse than the constant benchmark. This pattern is consistent with overfitting in small classes. It cannot identify the effect of any particular boundary.
+
+\subsection*{Bootstrap precision}
+The 500 paired bootstrap samples gave a 95\% interval of $[-0.0107,0.0343]$ for the GLM Gini difference. Extending the same sequence to 2,000 samples gave $[-0.0112,0.0349]$. Both intervals include zero. This check applies only to the GLM. The archived neural summaries do not contain the policy-level predictions needed to extend those intervals.
 
 \subsection*{Individual contributions}
 \noindent
@@ -220,13 +268,13 @@ This secondary analysis uses existing insurance records. The project script \tex
 \toprule
 \textbf{Member} & \textbf{Contribution} \\
 \midrule
-Ho   & Revised the presentation slides and wrote the report. \\[1em]
+Ho   & Revised the presentation slides and wrote the report. \\
 \midrule
-Hsu  & Set the overall direction of the project and wrote code. \\[1em]
+Hsu  & Set the overall direction of the project and wrote code. \\
 \midrule
-Chang & Wrote code for binning and for fitting models with binned inputs, and prepared the first draft of the slides. \\[1em]
+Chang & Wrote code for binning and for fitting models with binned inputs, and prepared the first draft of the slides. \\
 \midrule
-Tsai & Wrote code and prepared the presentation slides. \\[1em]
+Tsai & Wrote code and prepared the presentation slides. \\
 \bottomrule
 \end{tabular}
 \end{document}
